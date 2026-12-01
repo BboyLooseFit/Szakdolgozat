@@ -1,0 +1,126 @@
+---
+title: "Binning tool comparisons"
+output: 
+  html_document:
+    toc: yes
+    toc_float:
+      collapsed: true
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r echo=FALSE, warning=FALSE, message=FALSE}
+
+require(tidyr)
+require(dplyr)
+require(ggplot2)
+require(plotly)
+
+#---
+
+summ = read.csv("../comparison/binning_method_summary.tsv", sep="\t")
+bins = read.csv("../comparison/10_reference_binning_comparison.tsv", sep="\t")
+
+summ_long = summ %>%
+  gather(key = "variable", value = "value", number_of_bins:mean_identifiable_QUAST_genome_fraction_percent)
+
+```
+
+# Summaries
+
+```{r fig.width=8, fig.height=4}
+
+ggplotly(
+  ggplot(summ_long, aes(x = value, y = variable, fill = binning_tool)) +
+    geom_bar(stat = "identity", position = "dodge", colour = "black", linewidth = 0.2) +
+    scale_x_log10() +
+    theme_bw()
+)
+
+```
+
+# Comparisons
+
+```{r fig.width=8, fig.height=4}
+
+ggplot(
+  dplyr::distinct(
+    bins[bins$sample_id=="top10",c("bacterium_name","relative_abundance_fraction")]
+  ),
+  aes(x = relative_abundance_fraction, y = bacterium_name)
+) +
+  geom_bar(stat = "identity", fill = "black", colour = "white", linewidth = 0.2) +
+  theme_bw() +
+  scale_x_sqrt()
+
+```
+
+```{r fig.width=8, fig.height=4}
+
+ggplotly(
+  ggplot(
+    bins,
+    aes(x = FastANI_reference_fragment_fraction_percent, y = bacterium_name, fill = as.factor(identifiable_0_1))
+  ) +
+    geom_bar(stat = "identity", colour = "black", linewidth = 0.2) +
+    facet_wrap(~binning_tool) +
+    scale_fill_manual(values = c("white", "black")) +
+    theme_bw() +
+    scale_x_sqrt()
+)
+
+```
+
+# Analyses
+
+```{r message=FALSE, warning=FALSE}
+require(glmmTMB)
+require(emmeans)
+```
+
+## Completeness
+
+```{r message=FALSE, warning=FALSE}
+
+bins$y1 = bins$CheckM2_completeness_percent/100
+m1 = glmmTMB(
+  y1 ~ I(log10(simulated_reads_from_MeSS_BAM)) + binning_tool +
+    (1|bacterium_name),
+  family = ordbeta(link = "logit"), REML = F,
+  data = bins
+)
+
+print(summary(m1))
+#tbl_regression(m1, exponentiate = TRUE)
+
+plot(emmeans(m1, pairwise ~ binning_tool, type = "response")$emmeans) +
+  theme_bw()
+
+```
+
+## Identifiability
+
+```{r}
+
+m2 = glmmTMB(
+  # identifiable_0_1 ~ I(log10(simulated_reads_from_MeSS_BAM)) + binning_tool +
+  #   (1|bacterium_name),
+    identifiable_0_1 ~ binning_tool,
+  family = "binomial", REML = F,
+  control = glmmTMBControl(
+    optimizer = optim,
+    optArgs = list(method="BFGS")
+  ),
+  data = bins
+)
+
+print(summary(m2))
+
+plot(emmeans(m2, pairwise ~ binning_tool, type = "response")$emmeans) +
+  theme_bw()
+
+```
