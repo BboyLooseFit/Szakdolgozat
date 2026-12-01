@@ -42,5 +42,10 @@ env/
 Thumbs.db
 
 # R
-.Rproj.user
+.Rproj.user/
 *.Rproj
+.RData
+.Rhistory
+
+# IDE
+.vscode/
