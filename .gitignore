@@ -40,3 +40,7 @@ env/
 # Szerkesztői és operációs rendszeres fájlok
 .DS_Store
 Thumbs.db
+
+# R
+.Rproj.user
+*.Rproj
